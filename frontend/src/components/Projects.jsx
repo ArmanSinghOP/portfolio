@@ -19,11 +19,11 @@ const projects = [
         demoLink: "#",
     },
     {
-        title: "Project Gamma",
+        title: "Personal Portfolio",
         category: "Portfolio",
         description: "A minimalist portfolio website designed to showcase creative work with elegance and style.",
-        tech: ["React", "Motion", "Vite"],
-        githubLink: "#",
+        tech: ["Antigravity", "React", "Motion", "Vite"],
+        githubLink: "https://github.com/ArmanSinghOP/portfolio#",
         demoLink: "#",
     }
 ];
