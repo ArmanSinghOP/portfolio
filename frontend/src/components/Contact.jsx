@@ -6,47 +6,77 @@ const Contact = () => {
     const [isSubmitted, setIsSubmitted] = useState(false);
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState('');
-    const [formData, setFormData] = useState({ name: '', email: '', message: '' });
+    const [formData, setFormData] = useState({ name: '', email: '', message: '', botcheck: false });
+    const [validationErrors, setValidationErrors] = useState({});
 
     // ==========================================
-    // GOOGLE FORM CONFIGURATION
-    // Replace these values with your actual Google Form details
+    // WEB3FORMS CONFIGURATION
     // ==========================================
-    const GOOGLE_FORM_ACTION_URL = "https://docs.google.com/forms/d/e/1FAIpQLSflxksoyXW-NXSmAJ5JCAqgtspqDjWrhq1FckMPrqLcmW8daw/formResponse";
-    const NAME_ENTRY_ID = "entry.1812546571";    // Replace with your Name entry ID
-    const EMAIL_ENTRY_ID = "entry.2088518776";   // Replace with your Email entry ID
-    const MESSAGE_ENTRY_ID = "entry.1115234934"; // Replace with your Message entry ID
+    // Provide your Web3Forms access key in your .env file
+    const WEB3FORMS_ACCESS_KEY = import.meta.env.VITE_WEB3FORMS_ACCESS_KEY || "YOUR_ACCESS_KEY_HERE";
     // ==========================================
 
     const handleChange = (e) => {
-        setFormData({ ...formData, [e.target.name]: e.target.value });
+        const { name, value, type, checked } = e.target;
+        setFormData({ 
+            ...formData, 
+            [name]: type === 'checkbox' ? checked : value 
+        });
+        
+        // Clear error field when user types
+        if (validationErrors[name]) {
+            setValidationErrors({ ...validationErrors, [name]: '' });
+        }
+    };
+
+    const validateForm = () => {
+        const errors = {};
+        if (!formData.name.trim()) errors.name = 'Name is required';
+        
+        if (!formData.email.trim()) {
+            errors.email = 'Email is required';
+        } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) {
+            errors.email = 'Please enter a valid email address';
+        }
+        
+        if (!formData.message.trim()) {
+            errors.message = 'Message is required';
+        } else if (formData.message.trim().length < 10) {
+            errors.message = 'Message must be at least 10 characters long';
+        }
+        
+        setValidationErrors(errors);
+        return Object.keys(errors).length === 0;
     };
 
     const handleSubmit = async (e) => {
         e.preventDefault();
+        
+        if (!validateForm()) return;
+        
         setIsLoading(true);
         setError('');
 
         try {
-            // Prepare data for Google Forms format
-            const formBody = new URLSearchParams();
-            formBody.append(NAME_ENTRY_ID, formData.name);
-            formBody.append(EMAIL_ENTRY_ID, formData.email);
-            formBody.append(MESSAGE_ENTRY_ID, formData.message);
-
-            // Send request to Google Forms (no-cors is required to bypass browser security blocks)
-            await fetch(GOOGLE_FORM_ACTION_URL, {
-                method: 'POST',
-                mode: 'no-cors',
+            const response = await fetch("https://api.web3forms.com/submit", {
+                method: "POST",
                 headers: {
-                    'Content-Type': 'application/x-www-form-urlencoded',
+                    "Content-Type": "application/json",
+                    Accept: "application/json",
                 },
-                body: formBody.toString(),
+                body: JSON.stringify({
+                    access_key: WEB3FORMS_ACCESS_KEY,
+                    ...formData,
+                }),
             });
 
-            // With no-cors, we don't get a readable response back, so we assume success if no network error occurred
-            setIsSubmitted(true);
-            setFormData({ name: '', email: '', message: '' });
+            const result = await response.json();
+            if (result.success) {
+                setIsSubmitted(true);
+                setFormData({ name: '', email: '', message: '', botcheck: false });
+            } else {
+                setError(result.message || 'Something went wrong. Please try again.');
+            }
 
         } catch (err) {
             setError('Could not connect. Please check your internet connection.');
@@ -104,6 +134,10 @@ const Contact = () => {
                                 {error}
                             </div>
                         )}
+
+                        {/* Honeypot Spam Protection */}
+                        <input type="checkbox" name="botcheck" className="hidden" style={{ display: 'none' }} checked={formData.botcheck} onChange={handleChange} />
+
                         <motion.div 
                             variants={{
                                 hidden: { opacity: 0, y: 20 },
@@ -118,12 +152,12 @@ const Contact = () => {
                                     value={formData.name}
                                     onChange={handleChange}
                                     placeholder=" "
-                                    className="peer w-full border-b-2 border-gray-300 bg-transparent py-3 text-gray-900 focus:border-gray-900 focus:outline-none transition-colors"
-                                    required
+                                    className={`peer w-full border-b-2 bg-transparent py-3 text-gray-900 focus:outline-none transition-colors ${validationErrors.name ? 'border-red-500' : 'border-gray-300 focus:border-gray-900'}`}
                                 />
-                                <label className="absolute left-0 -top-5 text-sm text-gray-500 transition-all peer-placeholder-shown:top-3 peer-placeholder-shown:text-base peer-focus:-top-5 peer-focus:text-sm peer-focus:text-gray-900 font-medium">
+                                <label className={`absolute left-0 -top-5 text-sm transition-all peer-placeholder-shown:top-3 peer-placeholder-shown:text-base peer-focus:-top-5 peer-focus:text-sm font-medium ${validationErrors.name ? 'text-red-500' : 'text-gray-500 peer-focus:text-gray-900'}`}>
                                     Name
                                 </label>
+                                {validationErrors.name && <span className="text-red-500 text-xs absolute -bottom-5 left-0 font-medium">{validationErrors.name}</span>}
                             </div>
                             <div className="relative">
                                 <input
@@ -132,12 +166,12 @@ const Contact = () => {
                                     value={formData.email}
                                     onChange={handleChange}
                                     placeholder=" "
-                                    className="peer w-full border-b-2 border-gray-300 bg-transparent py-3 text-gray-900 focus:border-gray-900 focus:outline-none transition-colors"
-                                    required
+                                    className={`peer w-full border-b-2 bg-transparent py-3 text-gray-900 focus:outline-none transition-colors ${validationErrors.email ? 'border-red-500' : 'border-gray-300 focus:border-gray-900'}`}
                                 />
-                                <label className="absolute left-0 -top-5 text-sm text-gray-500 transition-all peer-placeholder-shown:top-3 peer-placeholder-shown:text-base peer-focus:-top-5 peer-focus:text-sm peer-focus:text-gray-900 font-medium">
+                                <label className={`absolute left-0 -top-5 text-sm transition-all peer-placeholder-shown:top-3 peer-placeholder-shown:text-base peer-focus:-top-5 peer-focus:text-sm font-medium ${validationErrors.email ? 'text-red-500' : 'text-gray-500 peer-focus:text-gray-900'}`}>
                                     Email
                                 </label>
+                                {validationErrors.email && <span className="text-red-500 text-xs absolute -bottom-5 left-0 font-medium">{validationErrors.email}</span>}
                             </div>
                         </motion.div>
 
@@ -154,12 +188,12 @@ const Contact = () => {
                                 onChange={handleChange}
                                 rows="5"
                                 placeholder=" "
-                                className="peer w-full border-b-2 border-gray-300 bg-transparent py-3 text-gray-900 focus:border-gray-900 focus:outline-none resize-none transition-colors"
-                                required
+                                className={`peer w-full border-b-2 bg-transparent py-3 text-gray-900 focus:outline-none resize-none transition-colors ${validationErrors.message ? 'border-red-500' : 'border-gray-300 focus:border-gray-900'}`}
                             ></textarea>
-                            <label className="absolute left-0 -top-5 text-sm text-gray-500 transition-all peer-placeholder-shown:top-3 peer-placeholder-shown:text-base peer-focus:-top-5 peer-focus:text-sm peer-focus:text-gray-900 font-medium">
+                            <label className={`absolute left-0 -top-5 text-sm transition-all peer-placeholder-shown:top-3 peer-placeholder-shown:text-base peer-focus:-top-5 peer-focus:text-sm font-medium ${validationErrors.message ? 'text-red-500' : 'text-gray-500 peer-focus:text-gray-900'}`}>
                                 Message
                             </label>
+                            {validationErrors.message && <span className="text-red-500 text-xs absolute -bottom-5 left-0 font-medium">{validationErrors.message}</span>}
                         </motion.div>
 
                         <motion.div 
